@@ -109,9 +109,10 @@ mira_sim/
     └── TROUBLESHOOTING.md        # Detailed debugging guide
 ```
 
-## Building Locally
+## Rebuilding the Docker Images
 
-Rebuild Docker images after editing code:
+Running the sim does **not** need this; `make sitl` and `make simulator-*-gz` pull ready-made images.
+Only rebuild if you yourself edited a Dockerfile or the code baked into the images:
 
 ```bash
 docker compose build
@@ -119,6 +120,30 @@ docker compose up --build --no-recreate -d
 ```
 
 First build takes 30-45 minutes (ArduPilot compilation).
+
+## Native Build (without Docker)
+
+Optional. Only needed if you want to build the ROS packages directly on your machine
+(e.g. to edit `mira2_rov` or the Gazebo plugin). Requires ROS 2 Jazzy installed natively.
+
+```bash
+# One-time rosdep setup (skip the init if it says "already initialized")
+sudo rosdep init
+rosdep update
+
+# Install dependencies (rosdep + Python venv), init submodules, and build
+make setup
+# or step by step, wtv is fine:
+make install-deps
+make build
+```
+
+> Run `make install-deps` (or `make setup`) **before** `make build`, otherwise system
+> libraries like `rapidjson-dev` are missing and `ardupilot_gazebo` fails to configure.
+>
+> Clone `mira_sim` only once, and not from inside an existing `mira_sim` folder. A nested
+> copy makes `colcon` fail with "Duplicate package names not supported".
+
 
 ## Learn More
 

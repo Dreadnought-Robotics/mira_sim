@@ -1,4 +1,4 @@
-.PHONY: master alt_master build source install-deps submodules update install-udev bs fix-vscode dashboard telemetry-viz simulator-gz simulator-tacc-gz simulator-sauvc-gz sitl shell exec-gz exec-sitl bringup-gz bringup-tacc bringup-sauvc bringdown
+.PHONY: master alt_master build source install-deps submodules update install-udev bs fix-vscode dashboard telemetry-viz simulator-gz simulator-tacc-gz simulator-sauvc-gz sitl shell exec-gz exec-sitl bringup-gz bringup-tacc bringup-sauvc bringdown camera-bridge
 
 export FORCE_COLOR=1
 export RCUTILS_COLORIZED_OUTPUT=1
@@ -204,6 +204,20 @@ exec-gz: $(XAUTH)
 exec-sitl:
 	@echo "🐚 Exec into ArduPilot SITL container"
 	docker compose exec -it ardupilot-sitl /bin/bash
+
+# Bridge the front and bottom cameras (image + camera_info) from Gazebo to ROS, one-way.
+# Run this after `make simulator-*-gz` is up. Ctrl-C to stop.
+# Gazebo names the bottom camera's info topic /camera_info (from topic "bottom_camera"),
+# so it is remapped to /bottom_camera/camera_info on the ROS side.
+camera-bridge:
+	@echo "Bridging front + bottom cameras Gazebo -> ROS [$(GZ_SERVICE)]"
+	docker compose exec $(GZ_SERVICE) bash -c "source /opt/ros/jazzy/setup.bash && exec ros2 run ros_gz_bridge parameter_bridge \
+		/front_camera/left/image_raw@sensor_msgs/msg/Image[gz.msgs.Image \
+		/front_camera/left/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo \
+		/bottom_camera@sensor_msgs/msg/Image[gz.msgs.Image \
+		/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo \
+		--ros-args -r /camera_info:=/bottom_camera/camera_info"
+
 
 # Raw persistent attach (Ctrl-C stops container without removing it):
 #   docker compose up --no-recreate mira_sim
@@ -456,6 +470,7 @@ help:
 	$(info   simulator-sauvc-gz - Run Gazebo with the SAUVC world)
 	$(info   exec-gz           - Interactive bash shell in Gazebo container)
 	$(info   exec-sitl         - Interactive bash shell in SITL container)
+	$(info   camera-bridge     - Bridge front + bottom camera images and camera_info to ROS (run after simulator-*-gz))
 	$(info   bringup-gz        - tmux 3-window bringup (sitl, bridge ros_gz_bridge, gazebo bluerov2_heavy))
 	$(info   bringup-tacc      - tmux 3-window bringup (sitl, bridge ros_gz_bridge, gazebo tacc.world))
 	$(info   bringup-sauvc     - tmux 3-window bringup (sitl, bridge ros_gz_bridge, gazebo sauvc25.world))
